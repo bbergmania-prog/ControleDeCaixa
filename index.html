@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CONTROLE DE CAIXA</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #64748b;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --bg: #f8fafc;
+            --card: #ffffff;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+        body { background: var(--bg); color: #1e293b; padding-bottom: 70px; }
+
+        /* Navegação */
+        nav { position: fixed; bottom: 0; width: 100%; background: var(--card); display: flex; border-top: 1px solid #e2e8f0; z-index: 100; }
+        .nav-btn { flex: 1; padding: 15px 5px; border: none; background: none; font-size: 10px; font-weight: bold; color: var(--secondary); text-transform: uppercase; cursor: pointer; }
+        .nav-btn.active { color: var(--primary); border-top: 3px solid var(--primary); }
+
+        /* Containers */
+        .page { display: none; padding: 20px; animation: fadeIn 0.3s; }
+        .page.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        h2 { margin-bottom: 15px; font-size: 1.2rem; color: var(--primary); }
+
+        /* Formulários */
+        .form-group { background: var(--card); padding: 15px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        input { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 16px; }
+        button.add-btn { width: 100%; padding: 12px; background: var(--primary); color: white; border: none; border-radius: 8px; font-weight: bold; margin-top: 10px; }
+
+        /* Listas / Extratos */
+        .item-card { background: var(--card); padding: 12px; border-radius: 10px; margin-bottom: 10px; border-left: 5px solid var(--primary); position: relative; font-size: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .item-card.forn { border-left-color: #f59e0b; }
+        .actions { margin-top: 8px; display: flex; gap: 10px; }
+        .btn-edit { color: var(--primary); background: none; border: none; font-size: 12px; font-weight: bold; }
+        .btn-del { color: var(--danger); background: none; border: none; font-size: 12px; font-weight: bold; }
+
+        /* Dashboard */
+        .alert-box { padding: 20px; border-radius: 12px; text-align: center; margin-bottom: 20px; font-weight: bold; }
+        .alert-pos { background: #dcfce7; color: #166534; }
+        .alert-neg { background: #fee2e2; color: #991b1b; }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+        .stat-item { background: var(--card); padding: 15px; border-radius: 10px; text-align: center; }
+        .stat-item span { font-size: 12px; color: var(--secondary); display: block; }
+        .stat-item b { font-size: 14px; }
+
+        /* Estilo para a aba Extrato */
+        .filter-section { margin-bottom: 20px; }
+        .chart-box { background: white; padding: 15px; border-radius: 12px; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+
+    <section id="aba-cliente" class="page active">
+        <h2>INFORMAÇÕES DO CLIENTE</h2>
+        <div class="form-group">
+            <input type="date" id="c-data">
+            <input type="text" id="c-nome" placeholder="Nome do Cliente">
+            <input type="text" id="c-prod" placeholder="Produto">
+            <input type="number" id="c-pecas" placeholder="Quantidade de Peças">
+            <input type="number" id="c-valor" placeholder="Valor Unitário (R$)">
+            <button class="add-btn" onclick="adicionar('cliente')">Salvar Venda</button>
+        </div>
+        <div id="lista-clientes"></div>
+    </section>
+
+    <section id="aba-fornecedor" class="page">
+        <h2>INFORMAÇÕES DO FORNECEDOR</h2>
+        <div class="form-group">
+            <input type="date" id="f-data">
+            <input type="text" id="f-nome" placeholder="Fornecedor">
+            <input type="text" id="f-prod" placeholder="Produto">
+            <input type="number" id="f-qtd" placeholder="Quantidade">
+            <input type="number" id="f-valor" placeholder="Valor Total (R$)">
+            <button class="add-btn" style="background: #f59e0b" onclick="adicionar('fornecedor')">Salvar Fornecedor</button>
+        </div>
+        <div id="lista-fornecedores"></div>
+    </section>
+
+    <section id="aba-dash" class="page">
+        <h2>RESUMO MÊS ATUAL</h2>
+        <div id="status-dash"></div>
+        <div class="chart-box">
+            <canvas id="chartAtual"></canvas>
+        </div>
+        <div class="stats-grid" id="stats-dash"></div>
+    </section>
+
+    <section id="aba-extrato" class="page">
+        <h2>EXTRATO COMPLETO</h2>
+        <div class="filter-section">
+            <input type="month" id="filtro-mes" onchange="renderizarExtratoGeral()">
+        </div>
+        <div id="resumo-mensal-extrato"></div>
+        <div class="chart-box">
+            <canvas id="chartExtrato"></canvas>
+        </div>
+        <h3>Clientes</h3>
+        <div id="extrato-clientes-lista"></div>
+        <h3 style="margin-top:20px; color:#f59e0b">Fornecedores</h3>
+        <div id="extrato-fornecedores-lista"></div>
+    </section>
+
+    <nav>
+        <button class="nav-btn active" onclick="tab(this, 'aba-cliente')">Cliente</button>
+        <button class="nav-btn" onclick="tab(this, 'aba-fornecedor')">Fornecedor</button>
+        <button class="nav-btn" onclick="tab(this, 'aba-dash')">Resumo</button>
+        <button class="nav-btn" onclick="tab(this, 'aba-extrato')">Extrato</button>
+    </nav>
+
+    <script>
+        let dados = JSON.parse(localStorage.getItem('app_gestao_dados')) || [];
+        let chart1, chart2;
+
+        function tab(btn, id) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            btn.classList.add('active');
+            if(id === 'aba-dash') renderizarDash();
+            if(id === 'aba-extrato') renderizarExtratoGeral();
+        }
+
+        function adicionar(tipo) {
+            const prefix = tipo === 'cliente' ? 'c-' : 'f-';
+            const novo = {
+                id: Date.now(),
+                tipo: tipo,
+                data: document.getElementById(prefix+'data').value,
+                nome: document.getElementById(prefix+'nome').value,
+                prod: document.getElementById(prefix+'prod').value,
+                qtd: parseFloat(document.getElementById(tipo === 'cliente' ? 'c-pecas' : 'f-qtd').value),
+                valor: parseFloat(document.getElementById(prefix+'valor').value)
+            };
+
+            if(!novo.data || !novo.nome || isNaN(novo.valor)) return alert("Preencha todos os campos!");
+
+            dados.push(novo);
+            salvar();
+            limparCampos(prefix, tipo);
+            renderizarListas();
+        }
+
+        function salvar() {
+            dados.sort((a, b) => new Date(a.data) - new Date(b.data));
+            localStorage.setItem('app_gestao_dados', JSON.stringify(dados));
+        }
+
+        function deletar(id) {
+            if(confirm("Deseja excluir?")) {
+                dados = dados.filter(d => d.id !== id);
+                salvar();
+                renderizarListas();
+                renderizarDash();
+                renderizarExtratoGeral();
+            }
+        }
+
+        function editar(id) {
+            const item = dados.find(d => d.id === id);
+            const nQtd = prompt("Nova Quantidade:", item.qtd);
+            const nVal = prompt("Novo Valor (R$):", item.valor);
+            if(nQtd !== null && nVal !== null) {
+                item.qtd = parseFloat(nQtd);
+                item.valor = parseFloat(nVal);
+                salvar();
+                renderizarListas();
+                renderizarDash();
+                renderizarExtratoGeral();
+            }
+        }
+
+        function renderizarListas() {
+            const lc = document.getElementById('lista-clientes');
+            const lf = document.getElementById('lista-fornecedores');
+            lc.innerHTML = ''; lf.innerHTML = '';
+
+            dados.forEach(d => {
+                const total = d.tipo === 'cliente' ? (d.qtd * d.valor) : d.valor;
+                const html = `
+                    <div class="item-card ${d.tipo === 'fornecedor' ? 'forn' : ''}">
+                        <b>${d.data.split('-').reverse().join('/')}</b> | ${d.nome}<br>
+                        ${d.prod} (${d.qtd} un) - Total: <b>R$ ${total.toFixed(2)}</b>
+                        <div class="actions">
+                            <button class="btn-edit" onclick="editar(${d.id})">EDITAR</button>
+                            <button class="btn-del" onclick="deletar(${d.id})">EXCLUIR</button>
+                        </div>
+                    </div>
+                `;
+                if(d.tipo === 'cliente') lc.innerHTML += html;
+                else lf.innerHTML += html;
+            });
+        }
+
+        function calcularTotais(lista) {
+            let v = 0, f = 0;
+            lista.forEach(d => {
+                if(d.tipo === 'cliente') v += (d.qtd * d.valor);
+                else f += d.valor;
+            });
+            return { vendas: v, fornecedores: f, liquido: v - f };
+        }
+
+        function renderizarDash() {
+            const agora = new Date();
+            const mesAtual = `${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2, '0')}`;
+            const filtrados = dados.filter(d => d.data.startsWith(mesAtual));
+            const res = calcularTotais(filtrados);
+
+            const status = document.getElementById('status-dash');
+            status.className = `alert-box ${res.liquido >= 0 ? 'alert-pos' : 'alert-neg'}`;
+            status.innerHTML = `SALDO ${res.liquido >= 0 ? 'POSITIVO' : 'NEGATIVO'}<br>R$ ${res.liquido.toFixed(2)}`;
+
+            document.getElementById('stats-dash').innerHTML = `
+                <div class="stat-item"><span>Vendas</span><b>R$ ${res.vendas.toFixed(2)}</b></div>
+                <div class="stat-item"><span>Fornecedores</span><b>R$ ${res.fornecedores.toFixed(2)}</b></div>
+            `;
+
+            desenharGrafico('chartAtual', res, chart1, (c) => chart1 = c);
+        }
+
+        function renderizarExtratoGeral() {
+            const mesSel = document.getElementById('filtro-mes').value;
+            if(!mesSel) return;
+
+            const filtrados = dados.filter(d => d.data.startsWith(mesSel));
+            const res = calcularTotais(filtrados);
+            const ecl = document.getElementById('extrato-clientes-lista');
+            const efl = document.getElementById('extrato-fornecedores-lista');
+            
+            ecl.innerHTML = ''; efl.innerHTML = '';
+            
+            filtrados.forEach(d => {
+                const total = d.tipo === 'cliente' ? (d.qtd * d.valor) : d.valor;
+                const html = `<div class="item-card ${d.tipo === 'fornecedor' ? 'forn' : ''}">
+                    <b>${d.data.split('-').reverse().join('/')}</b> - ${d.nome} - ${d.prod}<br>
+                    Qtd: ${d.qtd} | Valor: R$ ${d.valor.toFixed(2)} | Total: R$ ${total.toFixed(2)}
+                </div>`;
+                if(d.tipo === 'cliente') ecl.innerHTML += html;
+                else efl.innerHTML += html;
+            });
+
+            document.getElementById('resumo-mensal-extrato').innerHTML = `
+                <div class="alert-box ${res.liquido >= 0 ? 'alert-pos' : 'alert-neg'}" style="margin-bottom:10px">
+                    Resultado: R$ ${res.liquido.toFixed(2)}<br>
+                    <small>Vendas: R$ ${res.vendas.toFixed(2)} | Forn: R$ ${res.fornecedores.toFixed(2)}</small>
+                </div>
+            `;
+
+            desenharGrafico('chartExtrato', res, chart2, (c) => chart2 = c);
+        }
+
+        function desenharGrafico(canvasId, res, chartObj, setChart) {
+            const ctx = document.getElementById(canvasId).getContext('2d');
+            if(chartObj) chartObj.destroy();
+            const nChart = new Chart(ctx, {
+                type: 'pie',
+                data: {
+                    labels: ['Vendas', 'Fornecedores'],
+                    datasets: [{
+                        data: [res.vendas, res.fornecedores],
+                        backgroundColor: ['#2563eb', '#f59e0b']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+            setChart(nChart);
+        }
+
+        function limparCampos(prefix, tipo) {
+            document.getElementById(prefix+'nome').value = '';
+            document.getElementById(prefix+'prod').value = '';
+            document.getElementById(tipo === 'cliente' ? 'c-pecas' : 'f-qtd').value = '';
+            document.getElementById(prefix+'valor').value = '';
+        }
+
+        // Init
+        const agora = new Date();
+        document.getElementById('filtro-mes').value = `${agora.getFullYear()}-${String(agora.getMonth()+1).padStart(2, '0')}`;
+        renderizarListas();
+    </script>
+</body>
+</html>
